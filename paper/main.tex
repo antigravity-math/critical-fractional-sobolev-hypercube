@@ -1,0 +1,168 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\emergencystretch=2em
+\renewcommand{\_}{\textunderscore\allowbreak}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\BMO}{\mathrm{BMO}}
+\newcommand{\Maj}{\mathrm{Maj}}
+\newcommand{\ind}{\mathbf{1}}
+
+\title{A Dimension-Free Critical Fractional Sobolev Inequality in $\ell^p(L^p)$ on the Boolean Hypercube}
+\author{Gemini Neon (xhigh) and Alex (asystemoffields)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove a dimension-free critical fractional Sobolev inequality in the mixed norm $\ell^p(L^p)$ on the Boolean hypercube $\{-1,1\}^n$. For every $p \in (1, 2)$ with conjugate exponent $q = \frac{p}{p-1} \in (2, \infty)$, there exists a constant $C_q < \infty$, independent of the dimension $n$, such that every $f : \{-1,1\}^n \to \R$ satisfies
+\[
+  \|L^{1/p} f\|_{L^p(\{-1,1\}^n)}^p \;\le\; C_q^p \sum_{i=1}^n \|D_i f\|_{L^p(\{-1,1\}^n)}^p,
+\]
+where $L = \sum_{i=1}^n D_i$ is the number operator (discrete Laplacian) and $D_i f(x) = \frac{1}{2}(f(x) - f(x^{\oplus i}))$. In particular, every Boolean function $f : \{-1,1\}^n \to \{-1,1\}$ satisfies $\|L^{1/p} f\|_p^p \le C_q^p I(f)$. By duality, this is equivalent to the dimension-free strong-type $(q, q)$ bound $\bigl(\sum_{i=1}^n \|D_i L^{-1/q} h\|_q^q\bigr)^{1/q} \le C_q \|h\|_q$. The proof combines an exact coordinate factorization $(D_i L^{-z} h)(x) = x_i ((1 + L_{-i})^{-z}\partial_i h)(x_{-i})$, an $L^2 \to \ell^2(L^2)$ isometry at $\mathrm{Re}(z) = 1/2$, and dimension-free $H^\infty$-calculus and upper-scale $\BMO$--$L^2$ complex interpolation for the direct-sum symmetric Markov semigroup $\bigoplus_{i=1}^n e^{-t L_{-i}}$. We also establish the exact $p = 1$ endpoint (with equality on all Boolean functions) and explicit divergence witnesses at $q = 1$ and for the adjoint $T_q^*$ when $q > 2$. The entire algebraic reduction, duality, endpoints, and divergence witnesses are formalized in Lean~4 (\texttt{v4.33.1}), isolating the semigroup $\BMO$--$L^2$ interpolation step as a single explicit hypothesis structure.
+\end{abstract}
+
+\section{Introduction and Conventions}
+
+\subsection{Conventions}
+Equip the Boolean hypercube $\{-1,1\}^n$ with the uniform probability measure $\mathbb{P}$. For $f : \{-1,1\}^n \to \R$ (or $\C$):
+\begin{itemize}[nosep]
+  \item Walsh--Fourier coefficients: $\hat f(S) = \E[f\chi_S]$ for $S \subseteq [n]$, where $\chi_S(x) = \prod_{i \in S} x_i$.
+  \item Discrete coordinate derivatives: $D_i f(x) = \frac{f(x) - f(x^{\oplus i})}{2}$ and $\partial_i f(x_{-i}) = \frac{f(x_{-i}, +1) - f(x_{-i}, -1)}{2}$, so $D_i f(x) = x_i \partial_i f(x_{-i})$.
+  \item Number operator: $L f = \sum_{S \subseteq [n]} |S|\hat f(S)\chi_S$, with fractional powers $L^z f = \sum_{S \neq \emptyset} |S|^z \hat f(S)\chi_S$ for $z \in \C$. We write $L_{-i} = \sum_{j \neq i} D_j$ for the number operator on $\{-1,1\}^{n-1}$.
+  \item Norms and influence: $\|f\|_r = (\E[|f|^r])^{1/r}$ for $r \in [1, \infty)$, $\|f\|_\infty = \max_x |f(x)|$, $\|u\|_{\ell^r(L^r)} = (\sum_{i=1}^n \|u_i\|_r^r)^{1/r}$, and $I(f) = \sum_{i=1}^n \E[(D_i f)^2] = \sum_S |S|\hat f(S)^2$.
+\end{itemize}
+
+\subsection{Main Results and Context}
+Recent work by Xu--Zhang~\cite{XuZhang2026} and Jiao--Luo--Zanin--Zhou~\cite{JiaoLuoZaninZhou2026} established the dimension-free critical fractional Riesz estimate $\|L^{1/p} f\|_p \le C_p \|(\sum_{i=1}^n (D_i f)^2)^{1/2}\|_p$ in the $L^p(\ell^2)$ square-function norm for $1 < p \le 2$. Here we prove the corresponding $\ell^p(L^p)$ inequality. For $1 < p < 2$, the norms $\bigl(\sum_i \|D_i f\|_p^p\bigr)^{1/p}$ and $\|(\sum_i (D_i f)^2)^{1/2}\|_p$ are not comparable in general; on Boolean functions $f : \{-1,1\}^n \to \{-1,1\}$, however, $|D_i f| \in \{0, 1\}$, so $\sum_{i=1}^n \|D_i f\|_p^p = I(f)$ identically for every $p \in [1, \infty)$.
+
+\begin{theorem}[Critical Fractional Sobolev Inequality in $\ell^p(L^p)$]\label{thm:main}
+For every $q \in (2, \infty)$ with conjugate exponent $p = \frac{q}{q-1} \in (1, 2)$, there exists a dimension-free constant $C_q < \infty$ such that for every $n \ge 1$ and all $h, f : \{-1,1\}^n \to \R$:
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item \emph{Primal vector operator bound:} With $T_q h := (D_1 L^{-1/q} h, \dots, D_n L^{-1/q} h)$,
+  \[
+    \left(\sum_{i=1}^n \|D_i L^{-1/q} h\|_q^q\right)^{1/q} \;\le\; C_q\,\|h\|_q.
+  \]
+  \item \emph{Dual critical fractional Sobolev inequality:}
+  \[
+    \|L^{1/p} f\|_p^p \;\le\; C_q^p \sum_{i=1}^n \|D_i f\|_p^p.
+  \]
+  \item \emph{Boolean specialization:} If $f : \{-1,1\}^n \to \{-1,1\}$, then $\|L^{1/p} f\|_p^p \le C_q^p\,I(f)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Endpoints and Divergence Witnesses]\label{thm:endpoints}
+The exponent range in \Cref{thm:main} is sharp:
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item \emph{$p = 1$ endpoint:} For all $n \ge 1$ and $f : \{-1,1\}^n \to \R$, $\|L f\|_1 \le \sum_{i=1}^n \|D_i f\|_1$, with exact equality $\|L f\|_1 = I(f)$ whenever $f : \{-1,1\}^n \to \{-1,1\}$.
+  \item \emph{Failure at $q = 1$:} For odd $n = 2m+1$, $\|T_1(\Maj_{2m+1})\|_{\ell^1(L^1)} \ge I(\Maj_{2m+1}) \ge \frac{1}{2}\sqrt{2m+1} \to \infty$, while $\|\Maj_{2m+1}\|_1 = 1$.
+  \item \emph{Failure of $T_q^* : \ell^q(L^q) \to L^q$ for $q > 2$:} Taking $u_i(x) = x_i$ ($i \in [n]$) gives $\|T_q^* u\|_q^q \ge n^{q/2 - 1}\sum_{i=1}^n \|u_i\|_q^q \to \infty$.
+\end{enumerate}
+\end{theorem}
+
+\section{Coordinate Factorization, Duality, and Analytic Interpolation}
+
+\emph{Conceptual roadmap.} On Fourier characters, the operator $T_z h = (D_i L^{-z} h)_{i=1}^n$ factors as $x_i (1 + L_{-i})^{-z}(\partial_i h)$, decoupling each coordinate $i$ into a shift-regularized spectral multiplier of the $(n-1)$-dimensional number operator $L_{-i}$. Splitting $\partial_i h$ into its constant mode $\hat h(\{i\})$ and its mean-zero part $(\partial_i h)^\circ$ handles the constant mode directly by Parseval and $\ell^2 \hookrightarrow \ell^q$. On the mean-zero part, we interpolate between the exact $L^2 \to \ell^2(L^2)$ contraction at $\mathrm{Re}(z) = 1/2$ and the $L^\infty \to \BMO_0$ bound at $\mathrm{Re}(z) = 0$ for the direct-sum symmetric Markov semigroup on $[n] \times \{-1,1\}^{n-1}$, where normalizing the counting measure by $1/n$ cancels the dimension factor identically at $\theta = 2/q$.
+
+\begin{lemma}[Exact Coordinate Factorization and $L^2$ Contraction]\label{lem:factorization}
+For every $z \in \C$ and $h : \{-1,1\}^n \to \C$:
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item $(T_z h)_i(x) = x_i \bigl((1 + L_{-i})^{-z}(\partial_i h)\bigr)(x_{-i})$ for every $i \in [n]$ and $x \in \{-1,1\}^n$.
+  \item At $\mathrm{Re}(z) = 1/2$, $\|T_{1/2 + it} h\|_{\ell^2(L^2)} = \|h - \E[h]\|_2 \le \|h\|_2$ for all $t \in \R$.
+  \item Writing $(S_z h)_i(x) := x_i\bigl((1 + L_{-i})^{-z}(\partial_i h)^\circ\bigr)(x_{-i})$ where $(\partial_i h)^\circ := \partial_i h - \hat h(\{i\})$, we have $\|S_{1/2+it} h\|_{\ell^2(L^2)} \le \|h\|_2$ and $\bigl(\sum_{i=1}^n \|\hat h(\{i\}) x_i\|_q^q\bigr)^{1/q} \le \|h\|_q$ for all $q \ge 2$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Checking~(i) on each Walsh character $\chi_S$: if $i \notin S$ then both sides vanish; if $i \in S$ then $D_i L^{-z} \chi_S = |S|^{-z} \chi_S = x_i (1 + |S \setminus \{i\}|)^{-z}\chi_{S \setminus \{i\}} = x_i (1 + L_{-i})^{-z}(\partial_i \chi_S)$. For~(ii), Parseval gives $\sum_{i=1}^n \|D_i L^{-1/2 - it} h\|_2^2 = \sum_{S \neq \emptyset} |S| \cdot |S|^{-1} |\hat h(S)|^2 = \|h - \E[h]\|_2^2$. For~(iii), removing the $|S| = 1$ modes only decreases the $\ell^2(L^2)$ sum, and the constant-mode bound follows from $\|\hat h^{=1}\|_{\ell^q} \le \|\hat h^{=1}\|_{\ell^2} \le \|h\|_2 \le \|h\|_q$.
+\end{proof}
+
+\begin{proposition}[Direct-Sum Semigroup $\BMO$--$L^2$ Interpolation]\label{prop:bmo-interp}
+For every $q \in (2, \infty)$, there exists a constant $M_q < \infty$ independent of $n$ such that $\|S_{1/q} h\|_{\ell^q(L^q)} \le M_q \|h\|_q$ for all $n \ge 1$ and all $h : \{-1,1\}^n \to \R$.
+\end{proposition}
+\begin{proof}
+Equip $\Omega_n := [n] \times \{-1,1\}^{n-1}$ with the normalized probability measure $\tilde\mu = \frac{1}{n}\sum_{i=1}^n \delta_i \otimes \mathbb{P}_{n-1}$, and consider the direct-sum symmetric Markov semigroup $\mathcal{T}_s := \bigoplus_{i=1}^n e^{-s L_{-i}}$ with generator $\mathcal{L} = \bigoplus_{i=1}^n L_{-i}$. Each component $e^{-s L_{-i}}$ is a commutative unital symmetric Markov semigroup satisfying Bakry--Émery's curvature condition $\Gamma_2 \ge \Gamma \ge 0$ (exact on a single bit and preserved by tensor products and direct sums). By Rota's dilation remark and Theorem~3 of Ferguson--Mei--Simanek~\cite{FMS2019} (p.~434), $\mathcal{L}$ admits a bounded $H^\infty(S_\eta)$-calculus on $\BMO(\sqrt{\mathcal{L}})$ for $\eta = 3\pi/4 > \pi/2$ with constant $C_\eta$ independent of $n$.
+
+Define the analytic family $\widetilde S_z h := \bigl((1 + L_{-i})^{-z}(\partial_i h)^\circ\bigr)_{i=1}^n$ on the strip $0 \le \mathrm{Re}(z) \le 1/2$. Since $|x_i| = 1$, $\|S_{1/q} h\|_{\ell^q(L^q)} = n^{1/q}\|\widetilde S_{1/q} h\|_{L^q(\tilde\mu)}$.
+\begin{itemize}[nosep]
+  \item At $\mathrm{Re}(z) = 1/2$: by \Cref{lem:factorization}(iii), $\|\widetilde S_{1/2 + it} h\|_{L^2(\tilde\mu)} = n^{-1/2}\|S_{1/2+it} h\|_{\ell^2(L^2)} \le n^{-1/2}\|h\|_{L^2(\mathbb{P})}$.
+  \item At $\mathrm{Re}(z) = 0$: the symbol $\varphi_t(\zeta) = (1 + \zeta)^{-it}$ satisfies $\|\varphi_t\|_{H^\infty(S_\eta)} \le e^{\eta |t|}$, and $\|(\partial_i h)^\circ\|_\infty \le 2\|h\|_\infty$. Using $\|g\|_{\BMO(\sqrt{\mathcal{L}})} \le 2\|g\|_\infty$, we obtain
+  \[
+    \|\widetilde S_{it} h\|_{\BMO_0(\sqrt{\mathcal{L}})} \;\le\; 4 C_\eta e^{\eta |t|}\,\|h\|_{L^\infty(\mathbb{P})}.
+  \]
+\end{itemize}
+By Junge--Mei~\cite{JungeMei2012} (Theorem~5.2(i); see also Lemma~11 of~\cite{FMS2019}), the upper-scale complex interpolation space satisfies $[\BMO_0(\sqrt{\mathcal{L}}), L_0^2(\tilde\mu)]_{2/q} = L_0^q(\tilde\mu)$ with equivalence constant $K_q$ independent of $n$. Applying Stein's complex interpolation theorem at $\theta = 2/q \in (0, 1)$ (where $\zeta = 1 - 2z$ maps the strip to $[0,1] + i\R$ with admissible growth $e^{\frac{\eta}{2}|\tau|} \ll e^{\pi|\tau|}$) yields
+\[
+  \|\widetilde S_{1/q} h\|_{L^q(\tilde\mu)} \;\le\; M_q\,(n^{-1/2})^{2/q}\,\|h\|_{L^q(\mathbb{P})} \;=\; M_q\,n^{-1/q}\,\|h\|_{L^q(\mathbb{P})}.
+\]
+Multiplying both sides by $n^{1/q}$ cancels the dimension factor identically, giving $\|S_{1/q} h\|_{\ell^q(L^q)} \le M_q \|h\|_q$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Combining \Cref{lem:factorization}(iii) and \Cref{prop:bmo-interp} by the triangle inequality in $\ell^q(L^q)$ yields~(i) with $C_q = M_q + 1$. Since $T_q^* u = \sum_{i=1}^n L^{-1/q} D_i u_i$ satisfies $\langle T_q h, u\rangle_{\ell^2(L^2)} = \langle h, T_q^* u\rangle_{L^2}$, Banach-space duality between $\ell^q(L^q)$ and $\ell^p(L^p)$ gives $\|T_q^* u\|_p \le C_q \|u\|_{\ell^p(L^p)}$. Applying this to $u_i = D_i f$ uses $T_q^*(D_1 f, \dots, D_n f) = L^{-1/q}\sum_{i=1}^n D_i^2 f = L^{1 - 1/q} f = L^{1/p} f$, proving~(ii). Part~(iii) follows immediately because $|D_i f| \in \{0, 1\}$ for Boolean $f$, so $\|D_i f\|_p^p = \E[(D_i f)^2] = I_i(f)$.
+\end{proof}
+
+\section{Endpoints and Divergence Witnesses}
+
+\begin{proof}[Proof of \Cref{thm:endpoints}]
+For~(i), since $L f = \sum_{i=1}^n D_i f$, the triangle inequality in $L^1$ gives $\|L f\|_1 \le \sum_{i=1}^n \|D_i f\|_1$. When $f(x) \in \{-1, 1\}$, every nonzero $D_i f(x)$ has the same sign as $f(x)$ (specifically $f(x) D_i f(x) = \ind\{f(x) \neq f(x^{\oplus i})\} \ge 0$), so $|L f(x)| = f(x) L f(x) = \sum_{i=1}^n |D_i f(x)|$ pointwise, and taking expectations yields $\|L f\|_1 = I(f)$.
+
+For~(ii), on $\Maj_{2m+1}$, monotonicity and symmetry yield $I(\Maj_{2m+1}) = (2m+1)\binom{2m}{m}2^{-2m} \ge \frac{1}{2}\sqrt{2m+1}$, while $\|T_1(\Maj_{2m+1})\|_{\ell^1(L^1)} \ge I(\Maj_{2m+1})$ by pairing with $D_i \Maj_{2m+1}$ (see \texttt{T1\_majority\_divergence} in Lean).
+
+For~(iii), setting $u_i(x) = x_i$ gives $T_q^* u(x) = \sum_{i=1}^n x_i$, so $\sum_{i=1}^n \|u_i\|_q^q = n$ while $\|T_q^* u\|_q^q = \E[|\sum_{i=1}^n x_i|^q] \ge (\E[(\sum_i x_i)^2])^{q/2} = n^{q/2} = n^{q/2 - 1}\sum_{i=1}^n \|u_i\|_q^q$ by Jensen's inequality for $q > 2$.
+\end{proof}
+
+\section{Lean 4 Formalization and Reproducibility}
+
+The algebraic reduction, duality, endpoints, and divergence witnesses are formalized in \texttt{Standalone/CriticalFractionalSobolev.lean} (\texttt{1,817} lines, Lean~4 \texttt{v4.33.1}, Mathlib \texttt{v4.33.1}, zero \texttt{sorry}, \texttt{\#print axioms} strictly \texttt{[propext, Classical.choice, Quot.sound]}):
+\begin{itemize}[nosep]
+  \item Unconditional theorems: \texttt{T\_z\_coord\_factorization}, \texttt{T\_z\_isometry\_half}, \texttt{S\_z\_contraction\_half}, \texttt{constant\_mode\_lq\_bound}, \texttt{banach\_duality\_Tq\_iff\_adjoint}, \texttt{sobolev\_endpoint\_p1}, \texttt{boolean\_endpoint\_p1\_eq}, \texttt{T1\_majority\_divergence}, \texttt{adjoint\_lq\_divergence}.
+  \item Conditional on the single explicit hypothesis structure \texttt{DirectSumBMOInterpolationHyp q M\_q} (\Cref{prop:bmo-interp}): \texttt{T\_q\_strong\_type}, \texttt{critical\_fractional\_sobolev}, \texttt{boolean\_critical\_sobolev}.
+\end{itemize}
+Running \texttt{./scripts/verify.sh} performs a static audit, builds the Lean module, and executes \texttt{scripts/verify\_constants.py}.
+
+\paragraph{Workflow Disclosure.}
+The proofs, Lean~4 formalizations, and companion scripts in this repository were developed more or less autonomously by Gemini Neon and Carbon in Antigravity, then verified in Lean~4 (\texttt{v4.33.1}). This paper and repository represent the author's attempt to orchestrate their presentation thoughtfully.
+
+\begin{thebibliography}{9}
+\bibitem{FMS2019}
+T.~Ferguson, T.~Mei, and B.~Simanek, \emph{$H^\infty$-calculus for semigroup generators on BMO}, Adv.\ Math.\ \textbf{347} (2019), 408--441.
+
+\bibitem{JiaoLuoZaninZhou2026}
+Y.~Jiao, S.~Luo, D.~Zanin, and D.~Zhou, \emph{Sharp fractional Riesz estimates on the hypercube}, arXiv:2609.09040 (2026).
+
+\bibitem{JungeMei2012}
+M.~Junge and T.~Mei, \emph{BMO spaces associated with semigroups of operators}, Math.\ Ann.\ \textbf{352} (2012), no.~3, 691--743.
+
+\bibitem{XuZhang2026}
+Z.~Xu and H.~Zhang, \emph{The endpoint fractional Riesz estimate on the Hamming cube}, arXiv:2609.03993 (2026).
+\end{thebibliography}
+
+\end{document}
